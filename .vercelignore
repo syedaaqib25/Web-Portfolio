@@ -1,0 +1,15 @@
+# Exclude internal workflow docs and local verification scripts from Vercel deployment
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+DECISIONS.md
+DESIGN.md
+PROGRESS.md
+SPEC.md
+STATE.md
+TASK_PLAN.md
+verify.ps1
+.gitignore
+.taste-skill/
+.playwright-cli/
+*.log

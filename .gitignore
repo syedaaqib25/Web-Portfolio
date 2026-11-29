@@ -1,0 +1,30 @@
+# Secrets and local config
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+secrets.*
+
+# Tooling and verification artifacts
+.taste-skill/
+.playwright-cli/
+*.log
+
+# OS noise
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Local agent workflow docs & verifier (keep only README.md on GitHub)
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+DECISIONS.md
+DESIGN.md
+PROGRESS.md
+SPEC.md
+STATE.md
+TASK_PLAN.md
+verify.ps1
