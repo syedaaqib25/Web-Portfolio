@@ -42,22 +42,21 @@
       </div>
 
       <div class="nav-actions">
-        <button type="button" class="cmd-trigger" data-open="commands" aria-label="Open command menu (Ctrl+K)" aria-haspopup="dialog" title="Command Menu (Ctrl+K)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <span class="cmd-text">Search</span>
-          <kbd class="cmd-kbd" aria-hidden="true">Ctrl K</kbd>
+        <button type="button" class="terminal-trigger" data-open="terminal" aria-haspopup="dialog" aria-describedby="terminal-tip">
+          <span aria-hidden="true">&gt;_</span> Terminal
         </button>
-        <button type="button" id="sound-toggle" aria-pressed="false" aria-label="Enable UI sound effects" title="Toggle UI sound effects">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-            <path class="sound-waves" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        <button type="button" id="terminal-info" aria-label="How to use the terminal" aria-expanded="false" aria-controls="terminal-tip" aria-describedby="terminal-tip">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5v.25" />
           </svg>
         </button>
-        <button type="button" data-open="terminal" aria-label="Open interactive terminal" aria-haspopup="dialog" title="Portfolio Terminal">&gt;_</button>
-        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+        <div id="terminal-tip" role="tooltip" hidden>
+          <strong>Chat with the portfolio</strong>
+          <p>Ask about Aqib’s projects, skills or experience. Try “What does Mini Desk do?”</p>
+          <p>Sound &nbsp; <code>sound off</code> · <code>sound on</code><br />
+            Animations &nbsp; <code>motion off</code> · <code>motion on</code></p>
+          <p>Type <code>help</code> for all commands.</p>
+        </div>
       </div>
     </nav>
   </header>
@@ -110,11 +109,6 @@
         </p>
         <p class="specialty" id="specialty">Full-Stack Web</p>
         <a href="#projects" class="shadow__btn">View Projects</a>
-        <div id="motion-banner" class="motion-banner" role="region" aria-label="Animation settings" hidden>
-          <span>System reduced motion is active.</span>
-          <button type="button" id="motion-enable-btn" class="motion-banner-btn">Enable animations</button>
-          <button type="button" id="motion-dismiss-btn" class="motion-banner-close" aria-label="Dismiss animation notice">×</button>
-        </div>
       </div>
       <a class="explore" href="#about">Explore <span aria-hidden="true">↓</span></a>
     </section>
@@ -655,7 +649,6 @@
 
         <div class="footer-row">
           <small>© <span id="year">2026</span> Syed Aqib</small>
-          <button type="button" data-open="commands">Command Menu (Ctrl+K)</button>
           <button type="button" data-open="terminal">&gt;_ Terminal</button>
           <a href="#hero">Back to Top ↑</a>
         </div>
@@ -681,20 +674,24 @@
     </button>
   </div>
 
-  <dialog id="commands" aria-labelledby="commands-title">
-    <div class="dialog-head"><h2 id="commands-title">Command menu</h2><button type="button" data-close aria-label="Close command menu">×</button></div>
-    <label for="command-query">Find a section or action</label>
-    <input type="search" id="command-query" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="command-options" autocomplete="off" />
-    <div id="command-options" role="listbox" aria-label="Commands"></div>
-    <p id="command-empty" hidden>No matching commands.</p>
-    <p class="key-hint">↑ ↓ to select · Enter to run · Esc to close</p>
-  </dialog>
-
   <dialog id="terminal" aria-labelledby="terminal-title">
-    <div class="dialog-head"><h2 id="terminal-title">Portfolio terminal</h2><button type="button" data-close aria-label="Close terminal">×</button></div>
-    <p class="key-hint">Type help to list commands.</p>
-    <div id="terminal-log" role="log"></div>
-    <form id="terminal-form"><label for="terminal-input">›</label><input id="terminal-input" aria-label="Terminal command" autocomplete="off" spellcheck="false" /><button type="submit">Run</button></form>
+    <div class="dialog-head">
+      <h2 id="terminal-title"><span aria-hidden="true">&gt;_</span> Portfolio terminal</h2>
+      <button type="button" data-close aria-label="Close terminal">×</button>
+    </div>
+    <p id="terminal-intro">Ask Gemini about Aqib’s work or type <code>help</code> for commands.</p>
+    <div id="terminal-log" role="log" aria-label="Terminal history" aria-relevant="additions text" tabindex="0"></div>
+    <div id="terminal-starters" aria-label="Try a question or command" role="group">
+      <button type="button">What does Mini Desk do?</button>
+      <button type="button">skills</button>
+      <button type="button">help</button>
+    </div>
+    <form id="terminal-form">
+      <label for="terminal-input" aria-hidden="true">›</label>
+      <input id="terminal-input" name="message" aria-label="Question or command" placeholder="Ask or type help…" aria-describedby="terminal-intro" maxlength="600" autocomplete="off" enterkeyhint="send" />
+      <button type="submit">Send</button>
+    </form>
+    <p id="terminal-status" role="status"></p>
   </dialog>
 
   <dialog id="case-study" aria-labelledby="study-title">

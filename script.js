@@ -2,14 +2,11 @@
 
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motionKey = 'portfolio.ui.motion';
-const motionDismissKey = 'portfolio.ui.motionDismissed';
 let motionMode = 'auto';
-let motionDismissed = false;
 
 try {
   const savedMotion = localStorage.getItem(motionKey);
   if (savedMotion === 'on' || savedMotion === 'off') motionMode = savedMotion;
-  motionDismissed = sessionStorage.getItem(motionDismissKey) === '1';
 } catch { /* Private browsing */ }
 
 function isMotionActive() {
@@ -28,18 +25,18 @@ if (prefersReducedMotion) {
 const fxKey = 'portfolio.ui.ambient';
 const soundKey = 'portfolio.ui.sound';
 let ambientEnabled = true;
-let soundEnabled = false;
+let soundEnabled = true;
 let audioCtx = null;
 
 try {
   ambientEnabled = localStorage.getItem(fxKey) !== 'off';
-  soundEnabled = localStorage.getItem(soundKey) === 'on';
+  soundEnabled = localStorage.getItem(soundKey) !== 'off';
 } catch { /* Private browsing */ }
 
 document.documentElement.classList.toggle('fx-off', !ambientEnabled);
 
 function playTone(freq = 540, duration = 0.035, gainVal = 0.03) {
-  if (!soundEnabled || prefersReducedMotion) return;
+  if (!soundEnabled) return;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return;
   try {
@@ -60,28 +57,17 @@ function playTone(freq = 540, duration = 0.035, gainVal = 0.03) {
   } catch { /* Audio blocked */ }
 }
 
-function syncSoundButton() {
-  const btn = document.getElementById('sound-toggle');
-  if (!btn) return;
-  btn.setAttribute('aria-pressed', String(soundEnabled));
-  btn.setAttribute('aria-label', soundEnabled ? 'Mute UI sound effects' : 'Enable UI sound effects');
+function setSound(enabled) {
+  soundEnabled = enabled;
+  try { localStorage.setItem(soundKey, enabled ? 'on' : 'off'); } catch { /* Session only */ }
+  if (enabled) playTone(660, 0.05, 0.04);
 }
 
-function toggleSound() {
-  soundEnabled = !soundEnabled;
-  try { localStorage.setItem(soundKey, soundEnabled ? 'on' : 'off'); } catch { /* Session only */ }
-  syncSoundButton();
-  if (soundEnabled) playTone(660, 0.05, 0.04);
-  notifyAction(soundEnabled ? 'UI sound effects on' : 'UI sound effects muted');
-}
-
-function toggleAmbient() {
-  ambientEnabled = !ambientEnabled;
-  document.documentElement.classList.toggle('fx-off', !ambientEnabled);
-  try { localStorage.setItem(fxKey, ambientEnabled ? 'on' : 'off'); } catch { /* Session only */ }
+function setAmbient(enabled) {
+  ambientEnabled = enabled;
+  document.documentElement.classList.toggle('fx-off', !enabled);
+  try { localStorage.setItem(fxKey, enabled ? 'on' : 'off'); } catch { /* Session only */ }
   window.dispatchEvent(new Event('ambientchange'));
-  playTone(ambientEnabled ? 620 : 420);
-  notifyAction(ambientEnabled ? 'Ambient effects on' : 'Ambient effects off');
 }
 
 let toastTimer;
@@ -123,54 +109,21 @@ function refreshReveals() {
   }
 }
 
-function syncMotionBanner() {
-  const banner = document.getElementById('motion-banner');
-  if (!banner) return;
-  banner.hidden = !(motionPreference.matches && motionMode === 'auto' && !motionDismissed);
-}
-
-function syncMotionState(announce = false) {
+function syncMotionState() {
   prefersReducedMotion = !isMotionActive();
   document.documentElement.classList.toggle('motion-active', !prefersReducedMotion);
   document.documentElement.classList.add('loading-done');
-  syncMotionBanner();
   refreshReveals();
   window.dispatchEvent(new Event('motionchange'));
-  if (announce) {
-    notifyAction(prefersReducedMotion ? 'Animations paused (reduced motion)' : 'Scroll animations enabled');
-  }
 }
 
 function setMotionMode(mode) {
   motionMode = mode;
   try { localStorage.setItem(motionKey, mode); } catch { /* Session only */ }
-  syncMotionState(true);
+  syncMotionState();
 }
 
-function toggleMotion() {
-  setMotionMode(isMotionActive() ? 'off' : 'on');
-  playTone(prefersReducedMotion ? 420 : 640);
-}
-
-motionPreference.addEventListener('change', () => syncMotionState(false));
-document.addEventListener('DOMContentLoaded', () => {
-  syncMotionBanner();
-  const enableBtn = document.getElementById('motion-enable-btn');
-  const dismissBtn = document.getElementById('motion-dismiss-btn');
-  if (enableBtn) {
-    enableBtn.addEventListener('click', () => {
-      setMotionMode('on');
-      playTone(660);
-    });
-  }
-  if (dismissBtn) {
-    dismissBtn.addEventListener('click', () => {
-      motionDismissed = true;
-      try { sessionStorage.setItem(motionDismissKey, '1'); } catch { /* Session only */ }
-      syncMotionBanner();
-    });
-  }
-});
+motionPreference.addEventListener('change', syncMotionState);
 
 /* ===== JOURNEY TIMELINE GEOMETRY (STARTS AT DOT 1, ENDS AT TCS DOT) ===== */
 const journeyTimeline = document.querySelector('.timeline');
@@ -206,19 +159,12 @@ if (journeyTimeline) {
 document.addEventListener('DOMContentLoaded', () => {
   const progressBar = document.getElementById('scroll-indicator');
   const backToTopButton = document.getElementById('backToTop');
-  const header = document.querySelector('.site-header');
   let ticking = false;
-
-  syncSoundButton();
-  const soundBtn = document.getElementById('sound-toggle');
-  if (soundBtn) soundBtn.addEventListener('click', toggleSound);
 
   function updateScrollUI() {
     const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
     const docHeight = document.documentElement.scrollHeight - window.innerHeight;
     const scrollPercent = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
-
-    if (header) header.classList.toggle('is-scrolled', scrollTop > 40);
 
     if (journeyTimeline) {
       const firstDot = journeyTimeline.querySelector('.timeline-item .timeline-dot');
@@ -277,46 +223,19 @@ for (const card of document.querySelectorAll('.project-card')) {
 function initNavigation() {
   const header = document.querySelector('.site-header');
   if (!header) return;
-  const toggle = header.querySelector('.menu-toggle');
   const links = [...header.querySelectorAll('.nav-links a')];
   const sections = links.map((link) => document.querySelector(link.hash)).filter(Boolean);
-  const closeMenu = () => { if (toggle) toggle.setAttribute('aria-expanded', 'false'); };
-
-  if (toggle) {
-    toggle.addEventListener('click', () => {
-      playTone(520);
-      toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
-    });
-  }
 
   header.addEventListener('click', (event) => {
     const link = event.target.closest('a');
     if (!link || !link.hash) return;
     playTone(580);
-    closeMenu();
     const target = document.querySelector(link.hash);
     if (target) {
       target.tabIndex = -1;
       target.focus({ preventScroll: true });
     }
   });
-
-  header.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && toggle && toggle.getAttribute('aria-expanded') === 'true') {
-      closeMenu();
-      toggle.focus();
-    }
-  });
-
-  header.addEventListener('focusout', (event) => {
-    if (!header.contains(event.relatedTarget)) closeMenu();
-  });
-
-  document.addEventListener('pointerdown', (event) => {
-    if (!header.contains(event.target)) closeMenu();
-  });
-
-  window.matchMedia('(max-width: 940px)').addEventListener('change', closeMenu);
 
   let observer;
   let line;
@@ -337,7 +256,9 @@ function initNavigation() {
 
   function trackSections() {
     if (observer) observer.disconnect();
-    line = Math.min(120, Math.floor(window.innerHeight / 3));
+    const clearance = Math.ceil(header.getBoundingClientRect().bottom);
+    document.documentElement.style.setProperty('--nav-clearance', clearance + 'px');
+    line = Math.max(clearance, Math.min(120, Math.floor(window.innerHeight / 3)));
     observer = new IntersectionObserver(update, {
       rootMargin: `-${line}px 0px -${Math.max(0, window.innerHeight - line - 2)}px 0px`
     });
@@ -347,6 +268,7 @@ function initNavigation() {
 
   trackSections();
   window.addEventListener('resize', trackSections);
+  new ResizeObserver(trackSections).observe(header);
 }
 initNavigation();
 
@@ -1309,29 +1231,50 @@ setInterval(() => {
   }, 240);
 }, 4000);
 
-/* ===== DIALOGS (COMMAND PALETTE, TERMINAL, CASE STUDIES) ===== */
-const palette = document.getElementById('commands');
+/* ===== TERMINAL AND CASE STUDY DIALOGS ===== */
 const terminal = document.getElementById('terminal');
 const caseStudy = document.getElementById('case-study');
-const query = document.getElementById('command-query');
-const options = document.getElementById('command-options');
 const termInput = document.getElementById('terminal-input');
 const termLog = document.getElementById('terminal-log');
-const menuButton = document.querySelector('.menu-toggle');
+const termActions = document.querySelector('.nav-actions');
+const termInfo = document.getElementById('terminal-info');
+const termTip = document.getElementById('terminal-tip');
+let tipPinned = false;
+
+function showTip(visible, pinned = false) {
+  tipPinned = pinned;
+  termTip.hidden = !visible;
+  termInfo.setAttribute('aria-expanded', String(visible));
+}
+
+termActions.addEventListener('pointerenter', (event) => {
+  if (event.pointerType === 'mouse' && !tipPinned) showTip(true);
+});
+termActions.addEventListener('pointerleave', () => {
+  if (!tipPinned && !termActions.querySelector(':focus-visible')) showTip(false);
+});
+termActions.addEventListener('focusin', (event) => {
+  if (event.target.matches(':focus-visible') && !tipPinned) showTip(true);
+});
+termActions.addEventListener('focusout', (event) => {
+  if (!termActions.contains(event.relatedTarget)) showTip(false);
+});
+termInfo.addEventListener('click', () => showTip(!tipPinned, !tipPinned));
+document.addEventListener('pointerdown', (event) => {
+  if (!termTip.hidden && !termActions.contains(event.target)) showTip(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !termTip.hidden) showTip(false);
+});
 
 function openDialog(dialog) {
   if (!dialog) return;
+  showTip(false);
   const current = document.querySelector('dialog[open]');
   if (current) current.close();
-  if (menuButton) menuButton.setAttribute('aria-expanded', 'false');
   playTone(600);
   dialog.showModal();
-  if (dialog === palette && query) {
-    query.value = '';
-    filterCommands();
-    query.focus();
-  }
-  if (dialog === terminal && termInput) termInput.focus();
+  if (dialog === terminal) termInput.focus();
 }
 
 document.querySelectorAll('[data-open]').forEach((button) => {
@@ -1350,99 +1293,15 @@ for (const dialog of document.querySelectorAll('dialog')) {
   });
 }
 
-const commands = [...document.querySelectorAll('main section[id]')].map((section) => {
-  const link = document.querySelector('.site-nav a[href="#' + section.id + '"]');
-  const name = section.id === 'hero' ? 'Home' : link?.textContent || 'Footer';
-  return {
-    label: 'Go to ' + name,
-    run() {
-      section.tabIndex = -1;
-      section.focus({ preventScroll: true });
-      location.hash = section.id;
-      section.scrollIntoView();
-    }
-  };
-});
-
-commands.push(
-  { label: 'Copy Email', run: copyEmail },
-  { label: 'Download Resume', run: () => document.querySelector('a[download]')?.click() },
-  { label: 'Open Interactive Terminal', run: () => openDialog(terminal) },
-  { label: 'Toggle Ambient Starfield / FX', run: toggleAmbient },
-  { label: 'Toggle Scroll & UI Animations', run: toggleMotion },
-  { label: 'Toggle UI Sound Effects', run: toggleSound },
-  { label: 'Open GitHub Profile', run: () => document.querySelector('[data-social="github"]')?.click() },
-  { label: 'Open LinkedIn Profile', run: () => document.querySelector('[data-social="linkedin"]')?.click() },
-  { label: 'Open Mini Desk Live Demo', run: () => document.querySelector('.project-links a[href="https://helpdesk-mini-project.vercel.app"]')?.click() }
-);
-
-let matches = [];
-let activeOption = 0;
-
-function selectOption(index) {
-  if (!options || !query) return;
-  activeOption = index;
-  [...options.children].forEach((item, i) => item.setAttribute('aria-selected', String(i === index)));
-  const selected = options.children[index];
-  if (selected) {
-    query.setAttribute('aria-activedescendant', selected.id);
-    selected.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  } else {
-    query.removeAttribute('aria-activedescendant');
-  }
-}
-
-function runOption(index) {
-  if (!matches[index] || !palette) return;
-  playTone(640);
-  palette.close();
-  matches[index].run();
-}
-
-function filterCommands() {
-  if (!query || !options) return;
-  matches = commands.filter((command) => command.label.toLowerCase().includes(query.value.trim().toLowerCase()));
-  options.replaceChildren();
-  matches.forEach((command, i) => {
-    const item = document.createElement('div');
-    item.id = 'command-option-' + i;
-    item.setAttribute('role', 'option');
-    item.textContent = command.label;
-    item.addEventListener('click', () => runOption(i));
-    options.append(item);
-  });
-  const emptyEl = document.getElementById('command-empty');
-  if (emptyEl) emptyEl.hidden = Boolean(matches.length);
-  selectOption(0);
-}
-
-if (query) {
-  query.addEventListener('input', filterCommands);
-  query.addEventListener('keydown', (event) => {
-    if (!matches.length) return;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      runOption(activeOption);
-    }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const direction = event.key === 'ArrowDown' ? 1 : -1;
-      selectOption((activeOption + direction + matches.length) % matches.length);
-    }
-  });
-}
-
-document.addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault();
-    if (!palette) return;
-    if (palette.open) palette.close();
-    else openDialog(palette);
-  }
-});
-
 const terminalReplies = new Map([
-  ['help', 'help · whoami · journey · skills · projects · motion · contact · clear · exit'],
+  ['help', [
+    'whoami · journey · skills · projects · contact',
+    'sound on / off  — UI tones',
+    'motion on / off / auto  — animations or device preference',
+    'fx on / off  — background effects',
+    'clear  — forget this chat   ·   exit  — close',
+    'Or ask a question, like “What did Aqib build with Kotlin?”'
+  ].join('\n')],
   ['whoami', 'Syed Aqib — Software Developer at TCS, Hyderabad. LPU alumni (B.Tech in CSE).'],
   ['journey', 'Govt. Higher Secondary School → LPU, Phagwara → TCS, Hyderabad (2026 – Present)'],
   ['skills', 'Python, Flask, Kotlin, JavaScript, Android Studio, React, Node.js, PostgreSQL, Prisma, Docker.'],
@@ -1451,30 +1310,115 @@ const terminalReplies = new Map([
 ]);
 
 const termForm = document.getElementById('terminal-form');
-if (termForm && termInput && termLog) {
-  termForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const command = termInput.value.trim().toLowerCase();
-    termInput.value = '';
-    if (!command) return;
-    playTone(620);
-    if (command === 'exit') { if (terminal) terminal.close(); return; }
-    if (command === 'clear') { termLog.replaceChildren(); return; }
-    let reply = terminalReplies.get(command) || 'Unknown command. Type help for available commands.';
-    if (command === 'motion' || command === 'motion on' || command === 'motion off' || command === 'motion auto') {
-      if (command === 'motion on') setMotionMode('on');
-      else if (command === 'motion off') setMotionMode('off');
-      else if (command === 'motion auto') setMotionMode('auto');
-      else toggleMotion();
-      reply = prefersReducedMotion ? 'Animations paused (reduced motion active).' : 'Scroll & starfield animations enabled.';
-    }
-    const line = document.createElement('p');
-    line.textContent = '› ' + command + '\n' + reply;
-    termLog.append(line);
-    termLog.scrollTop = termLog.scrollHeight;
-    termInput.focus();
-  });
+const termStatus = document.getElementById('terminal-status');
+const starters = document.getElementById('terminal-starters');
+const chatHistory = [];
+let pendingChat = null;
+
+function runSetting(command) {
+  const match = /^(sound|motion|fx)(?: (on|off|auto))?$/.exec(command);
+  if (!match) return null;
+  const [, setting, mode] = match;
+  if (setting === 'motion') {
+    setMotionMode(mode || (isMotionActive() ? 'off' : 'on'));
+    return 'Motion ' + (isMotionActive() ? 'on' : 'off') + (motionMode === 'auto' ? ' (following device settings).' : '.');
+  }
+  if (mode === 'auto') return 'Use ' + setting + ' on or ' + setting + ' off.';
+  if (setting === 'sound') {
+    setSound(mode ? mode === 'on' : !soundEnabled);
+    return soundEnabled ? 'Sound on.' : 'Sound off.';
+  }
+  setAmbient(mode ? mode === 'on' : !ambientEnabled);
+  return ambientEnabled ? 'Background effects on.' : 'Background effects off.';
 }
+
+function addTurn(message, reply) {
+  starters.hidden = true;
+  const turn = document.createElement('div');
+  const prompt = document.createElement('p');
+  const answer = document.createElement('p');
+  prompt.textContent = '› ' + message;
+  answer.textContent = reply;
+  turn.append(prompt, answer);
+  termLog.append(turn);
+  termLog.scrollTop = termLog.scrollHeight;
+  return answer;
+}
+
+async function askGemini(message) {
+  const controller = new AbortController();
+  pendingChat = controller;
+  const timer = setTimeout(() => controller.abort(), 18000);
+  const answer = addTurn(message, 'Thinking…');
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, history: chatHistory }),
+      signal: controller.signal
+    });
+    if (response.status === 429) {
+      answer.textContent = 'Chat is busy. Try again in a minute or type help.';
+      return;
+    }
+    if (!response.ok) throw new Error('Chat unavailable');
+    const { reply } = await response.json();
+    if (pendingChat !== controller) return;
+    if (typeof reply !== 'string' || !reply.trim()) throw new Error('Empty reply');
+    answer.textContent = reply;
+    chatHistory.push({ role: 'user', text: message }, { role: 'model', text: reply });
+    if (chatHistory.length > 6) chatHistory.splice(0, 2);
+  } catch {
+    if (controller.signal.aborted && pendingChat !== controller) return;
+    answer.textContent = 'Chat is unavailable right now. Try again or type help for local commands.';
+  } finally {
+    clearTimeout(timer);
+    if (pendingChat === controller) {
+      pendingChat = null;
+      termStatus.textContent = '';
+      termLog.scrollTop = termLog.scrollHeight;
+    }
+  }
+}
+
+starters.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  termInput.value = button.textContent;
+  termForm.requestSubmit();
+});
+
+termForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const message = termInput.value.trim();
+  if (!message) return;
+  const command = message.toLowerCase().replace(/\s+/g, ' ');
+  termStatus.textContent = '';
+  const reply = terminalReplies.get(command) ?? runSetting(command);
+  if (!reply && command !== 'clear' && command !== 'exit' && pendingChat) {
+    termStatus.textContent = 'Wait for the current reply or type clear to cancel.';
+    termInput.focus();
+    return;
+  }
+  termInput.value = '';
+  if (command === 'exit') {
+    terminal.close();
+    return;
+  }
+  termInput.focus();
+  if (!command.startsWith('sound')) playTone(620);
+  if (command === 'clear') {
+    pendingChat?.abort();
+    pendingChat = null;
+    chatHistory.length = 0;
+    termLog.replaceChildren();
+    starters.hidden = false;
+  } else if (reply) {
+    addTurn(message, reply);
+  } else {
+    askGemini(message);
+  }
+});
 
 /* ===== PROJECT CASE STUDIES & STACK INTERACTIONS ===== */
 const modules = {

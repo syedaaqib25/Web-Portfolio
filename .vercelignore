@@ -9,6 +9,9 @@ SPEC.md
 STATE.md
 TASK_PLAN.md
 verify.ps1
+preview.cjs
+.env
+.env.*
 .gitignore
 .taste-skill/
 .playwright-cli/

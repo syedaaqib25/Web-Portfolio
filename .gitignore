@@ -10,6 +10,7 @@ secrets.*
 # Tooling and verification artifacts
 .taste-skill/
 .playwright-cli/
+.vercel/
 *.log
 
 # OS noise
